@@ -4,6 +4,16 @@ import re
 
 _MESSAGES_PREFIX = ('Assets', 'Rokas', 'Resources', 'Messages')
 _VN_EDITOR_UI_PREFIX = ('Assets', 'Rokas', 'Scripts', 'Editor', 'VnUiWorkshop', 'RuntimeUi')
+_RUNTIME_TEXTURE_DIRS = {
+    ('Assets', 'Rokas', 'Art', 'VN', 'UI', 'Controls'),
+    ('Assets', 'Rokas', 'Art', 'VN', 'UI', 'Dialogue'),
+    ('Assets', 'Rokas', 'Resources', 'Weather3'),
+}
+
+
+def _is_runtime_texture(path):
+    parts = path.parent.parts
+    return 'Assets' in parts and parts[parts.index('Assets'):] in _RUNTIME_TEXTURE_DIRS
 
 
 def _contains_path_prefix(path, prefix):
@@ -56,6 +66,20 @@ def validate_png_asset(path, width, height, color_type, meta_text):
     if 'Yokai' in path.parts or 'Familiars' in path.parts:
         if color_type != 6:
             errors.append('Character PNG must carry real RGBA: ' + path.name)
+        return errors
+
+    # These are sampled transparent Texture2Ds, not full-screen backgrounds.
+    if _is_runtime_texture(path):
+        if meta_text is None:
+            return ['Runtime texture missing meta: ' + path.name]
+        if color_type != 6:
+            errors.append('Runtime texture must be RGBA: ' + path.name)
+        if _meta_int(meta_text, 'textureType') != 0 or _meta_int(meta_text, 'spriteMode') != 0:
+            errors.append('Runtime texture must use the default TextureImporter: ' + path.name)
+        if _meta_int(meta_text, 'enableMipMap') != 0:
+            errors.append('Runtime texture mipmaps must be OFF: ' + path.name)
+        if _meta_int(meta_text, 'alphaUsage') != 1 or _meta_int(meta_text, 'alphaIsTransparency') != 1:
+            errors.append('Runtime texture transparency import invalid: ' + path.name)
         return errors
 
     if _contains_path_prefix(path, _VN_EDITOR_UI_PREFIX):
